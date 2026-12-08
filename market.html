@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Live Bitcoin Price (INR)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h2>Live Bitcoin Price (INR)</h2>
+  <canvas id="chart"></canvas>
+  <h3>Price alerts</h3>
+  <select id="direction"><option value="above">Above</option><option value="below">Below</option></select>
+  <input id="target" type="number" placeholder="Price in INR">
+  <button onclick="addAlert()">Add alert</button>
+  <ul id="alerts"></ul>
+  <script>
+    const chart = new Chart(document.getElementById('chart'), {
+      type: 'line',
+      data: { labels: [], datasets: [{ label: 'BTC', data: [] }] },
+    });
+
+    async function refresh() {
+      const rows = await (await fetch('/api/prices')).json();
+      chart.data.labels = rows.map(r => r.time);
+      chart.data.datasets[0].data = rows.map(r => r.price);
+      chart.update();
+    }
+
+    function show(list) {
+      document.getElementById('alerts').replaceChildren(...list.map(a => {
+        const li = document.createElement('li');
+        li.textContent = `${a.direction} ${a.target}: ${a.triggered ? 'TRIGGERED' : 'waiting'}`;
+        return li;
+      }));
+    }
+
+    async function loadAlerts() {
+      show(await (await fetch('/api/alerts')).json());
+    }
+
+    async function addAlert() {
+      const res = await fetch('/api/alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ direction: document.getElementById('direction').value, target: document.getElementById('target').value }),
+      });
+      const data = await res.json();
+      if (res.ok) show(data); else alert(data.error);
+    }
+
+    function tick() { refresh(); loadAlerts(); }
+    tick();
+    setInterval(tick, 30000);
+  </script>
+</body>
+</html>
